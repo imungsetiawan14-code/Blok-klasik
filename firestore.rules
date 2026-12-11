@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserStats(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.highScore is int && data.highScore >= 0 && data.highScore <= 100000000 &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000 &&
+             data.totalLinesCleared is int && data.totalLinesCleared >= 0 && data.totalLinesCleared <= 10000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScoreRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.score is int && data.score >= 0 && data.score <= 100000000 &&
+             data.linesCleared is int && data.linesCleared >= 0 && data.linesCleared <= 1000000 &&
+             data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 10000 &&
+             data.blocksPlaced is int && data.blocksPlaced >= 0 && data.blocksPlaced <= 1000000 &&
+             data.highScoreRecord is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'highScore', 'gamesPlayed', 'totalLinesCleared', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'highScore', 'gamesPlayed', 'totalLinesCleared', 'createdAt', 'updatedAt']) &&
+                       isValidUserStats(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserStats(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'highScore', 'gamesPlayed', 'totalLinesCleared', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /scores/{scoreId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(scoreId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(scoreId) &&
+                         incoming().keys().hasAll(['userId', 'score', 'linesCleared', 'maxCombo', 'blocksPlaced', 'highScoreRecord', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'score', 'linesCleared', 'maxCombo', 'blocksPlaced', 'highScoreRecord', 'createdAt']) &&
+                         isValidScoreRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(scoreId);
+      }
+    }
+  }
+}

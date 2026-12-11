@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "UserStats": {
+      "title": "UserStats",
+      "description": "Stores each signed-in player's display name, local-synced high score, and aggregate game totals.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Highest score achieved by the player."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total completed games."
+        },
+        "totalLinesCleared": {
+          "type": "integer",
+          "description": "Cumulative lines cleared across all games."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "highScore",
+        "gamesPlayed",
+        "totalLinesCleared",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScoreRecord": {
+      "title": "ScoreRecord",
+      "description": "Immutable record of a completed block puzzle game in the player's scoreboard.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this score record."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final score for the run."
+        },
+        "linesCleared": {
+          "type": "integer",
+          "description": "Total rows and columns cleared in the run."
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Highest combo or streak reached in the run."
+        },
+        "blocksPlaced": {
+          "type": "integer",
+          "description": "Total polyomino pieces placed in the run."
+        },
+        "highScoreRecord": {
+          "type": "boolean",
+          "description": "Whether this run established a new personal high score."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the score was recorded via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "score",
+        "linesCleared",
+        "maxCombo",
+        "blocksPlaced",
+        "highScoreRecord",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserStats"
+      },
+      "description": "Per-user summary statistics and high score document."
+    },
+    "/users/{userId}/scores/{scoreId}": {
+      "schema": {
+        "$ref": "#/entities/ScoreRecord"
+      },
+      "description": "Per-user scoreboard history subcollection ordered by score descending."
+    }
+  }
+}
